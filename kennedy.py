@@ -1,13 +1,4 @@
-import numpy as np
-from model import *
-from matplotlib import pyplot as plt
-import math
-
-
-def train_kennedy(alpha):
-    loss = lambda x: error_probability(dict(alpha=alpha, branch=2, ratios=[1], beta=[x[0]]), bpsk(alpha))
-    x = gradient_descent(loss, [alpha])
-    return dict(alpha=alpha, branch=2, ratios=[1], beta=[float(x[0])])
+from lib import *
 
 alpha = 0.7
 kennedy = dict(alpha=alpha, branch=2, ratios=[1], beta=[alpha])

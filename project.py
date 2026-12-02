@@ -1,3 +1,6 @@
+from lib import error_probability
+
+
 USER = "taco-luvrs"
 IP = "35.3.2.154"
 URL = f"{USER}@{IP}"

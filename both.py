@@ -1,6 +1,4 @@
-from model import *
-from kennedy import *
-from two_bin import *
+from lib import *
 
 nbars = np.array([0.1, 0.2, 0.3, 0.5, 0.7, 1.0, 1.5])
 pe_kennedy, pe_opt, pe_two, over_limit = [], [], [], []

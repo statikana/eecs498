@@ -1,0 +1,17 @@
+alpha,branch,mode_num,symbol,outcome,count,design
+0.7,2,1,0,0,4062,kennedy
+0.7,2,1,0,1,24738,kennedy
+0.7,2,1,2,0,28274,kennedy
+0.7,2,1,2,1,526,kennedy
+0.7,2,1,0,0,2680,kennedy_opt
+0.7,2,1,0,1,26120,kennedy_opt
+0.7,2,1,2,0,27575,kennedy_opt
+0.7,2,1,2,1,1225,kennedy_opt
+0.7,2,2,0,0-0,1794,adaptive_2bin
+0.7,2,2,0,0-1,7653,adaptive_2bin
+0.7,2,2,0,1-0,19017,adaptive_2bin
+0.7,2,2,0,1-1,336,adaptive_2bin
+0.7,2,2,2,0-0,24354,adaptive_2bin
+0.7,2,2,2,0-1,596,adaptive_2bin
+0.7,2,2,2,1-0,778,adaptive_2bin
+0.7,2,2,2,1-1,3072,adaptive_2bin
