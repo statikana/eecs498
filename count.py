@@ -2,7 +2,7 @@ from kennedy import *
 
 adaptive = train_two_bin(alpha=0.7)
 
-COUNTS = "simulated_counts.csv"
+COUNTS = "20261206T142110_qpsk/counts.csv"
 simulate_counts(COUNTS, {"kennedy": kennedy, "kennedy_opt": kennedy_opt, "adaptive_2bin": adaptive}, [0, 2], qpsk)
 print(open(COUNTS).read()[:400])
 

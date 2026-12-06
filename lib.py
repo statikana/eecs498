@@ -185,7 +185,7 @@ def fmt(z):
     return "%.4g%+.4gj" % (z.real, z.imag)
 
 
-def write_table(filename, designs):
+def write_table(filename, designs): 
     # designs: {name: design dict}
     lines = ["| name | alpha | branch | mode_num | params |", "|---|---|---|---|---|"]
     for name, d in designs.items():
@@ -193,7 +193,7 @@ def write_table(filename, designs):
         lines.append("| %s | %.4g | %d | %d | %s |" % (name, d["alpha"], d["branch"], depth(d), params))
     with open(filename, "w", encoding="utf-8") as fh:
         fh.write("\n".join(lines) + "\n")
-    print("\n".join(lines))
+    # print("\n".join(lines))
 
 def nulling_design(alpha, n_bins):
     f = 1 / n_bins

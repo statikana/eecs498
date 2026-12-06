@@ -1,7 +1,12 @@
 from lib import *
 
 alpha = 0.7
-kennedy = dict(alpha=alpha, branch=2, ratios=[1], beta=[alpha])
+kennedy = {
+      "alpha": alpha,
+      "branch": 2,
+      "ratios": [1],
+      "beta": [0.7]
+}
 print("P_e from the model: %.4f" % error_probability(kennedy, bpsk(alpha)))
 print("e^(-4 alpha^2) / 2: %.4f" % (math.exp(-4 * alpha**2) / 2))
 
@@ -18,3 +23,10 @@ plt.plot(betas, [error_probability(dict(alpha=alpha, branch=2, ratios=[1], beta=
 plt.axvline(alpha, ls=":", c="gray", label="β = α (plain Kennedy)")
 plt.axvline(kennedy_opt["beta"][0], ls="--", c="C1", label="trained")
 plt.xlabel("β"); plt.ylabel("$P_e$"); plt.title("Kennedy receiver, α = %.1f" % alpha); plt.legend(); plt.show()
+
+write_table(
+      "taco.md",
+      { "Numero Uno": {
+            **kennedy,
+      }}
+)

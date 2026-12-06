@@ -11,5 +11,5 @@ alpha = 0.7
 for per_node, x in ((False, x_bin), (True, x_node)):
     d = three_bin(alpha, x, per_node)
     print("per node" if per_node else "per bin ", " ratios =", np.round(d["ratios"], 3), " P_e = %.4f" % error_probability(d, bpsk(alpha)),
-          " beta limit:", check_beta_limit(d, bpsk(alpha)) or "fine")
+          " beta limit:", check_beta_limit(d, bpsk(alpha)) or "OK")
 three_bin_per_node = d

@@ -1,0 +1,540 @@
+==> instructions.txt <==
+University of Michigan
+Department of Electrical Engineering and Computer Science
+EECS 498: Quantum Photonics
+Fall 2026
+Final Project: Programmable Quantum Receiver
+Final Presentations: 12/9/2026
+I. Overview
+Context. In the homework, you analyzed discrimination of coherent symbols (e.g., binary
+phase-shift keying (BPSK) with homodyne detection, the Kennedy receiver
+(fixed displacement + on/off detection), and the Helstrom limit. In this project you’ll go hands-
+on: you will remotely program and run an adaptive quantum receiver that uses measurement
+outcomes to update the receiver in real time, aiming to beat conventional homodyne and
+heterodyne detection—especially in the few-photon regime. Classic examples include
+Kennedy’s fixed-displacement scheme and its adaptive generalization—the Dolinar receiver,
+which uses feed-forward displacements to approach the Helstrom bound for BPSK. Modern
+approaches such as Quantum Receiver Enhanced by Adaptive Learning (QREAL) [1] learn/
+optimize receiver parameters from data and can adapt to channels, noise, and hardware,
+offering robust performance gains over fixed designs.
+Platform. You will use the University of Michigan’s remote quantum testbed, which provides
+live access to quantum optical experiments and curated datasets through an API. The platform
+is designed for education and rapid prototyping—students can log in and run jobs from
+anywhere [2]. A demo notebook (“QREAL_student_guide.ipynb” in the Final Project Canvas
+folder) for the BPSK encoding format will get you started.
+II. Project Goals
+Understand modulation formats. BPSK or quadrature phase-shift keying (QPSK) will be
+implemented at the transmitter.
+Design and program a quantum receiver using the qreal.cloud API. Start from a fixed-
+displacement (Kennedy-style) baseline; then add adaptivity (e.g., multi-stage/time-segmented
+displacements with feed-forward rules. AI-based optimization can be utilized to optimize
+parameters across batches).
+Understand performance metrics for a quantum receiver. Measure , symbol/bit error
+probabilities versus symbol energies (average photon number ), and compare against
+classical baselines (homodyne, heterodyne) and against theoretical bounds (e.g., Helstrom for
+the chosen alphabet).
+Communicate results and findings. In a short slide presentation, summarize methodology,
+empirical findings, and how adaptivity changes the performance at different levels.
+III. Project Workflow
+1. Choose your alphabet & priors. Start with BPSK (most direct link to the homework), or
+explore QPSK to learn how digital information is encoded into optical signals.
+2. Receiver design
+{ | − α⟩, | + α⟩}
+Pe( ¯n)
+¯n
+¯n
+• Baseline: fixed displacement(s) + on/off detection (Kennedy-style) to test receiver
+operations.
+• Adaptive: stage-wise displacement gates defined by measurement history, encapsulated in
+a decision tree that maps historical outcomes into displacement in the next stage. The
+quantum receiver design is optimized by simulations in Python. For inspiration and theory
+background, see adaptive/learning-based designs [1].
+3. Run experiments on qreal.cloud testbed. Configure parameters, submit jobs, and collect
+outcomes/counts across a sweep of . Testbed access and operations are described in the
+student guide [2].
+4. Analyze performance
+• Derive symbol error probability .
+• Plot vs on linear and semilog axes.
+• Overlay baselines (homodyne/heterodyne) and theoretical limits (Helstrom for your
+alphabet)
+• For certain modulation formats, the error probabilities across different symbols differ.
+Analyze the symbol-to-symbol transition probability matrix.
+5. Explain what adaptivity buys you. Discuss where/why the adaptive receiver closes the
+gap to the Helstrom limit. Use references for context and to support claims.
+IV. Teaming
+2-3 students work together as a team
+V. Supporting Staff
+• Kailu Zhou, GSRA, klzhou@umich.edu
+• Visuttha Manthamkarn, Grader and GSRA, visuttha@umich.edu
+• Zheshen Zhang, Instructor, zszh@umich.edu
+VI. Demo Programs
+• A Jupyter notebook (QREAL_student_guide.ipynb) for training Kennedy and 2-bin adaptive
+BPSK receivers.
+• The same notebook generates the design tables for the qreal.cloud testbed and analyzes the
+returned counts.
+VII. Presentation Guidelines
+Length
+20 minutes + 5 minutes Q&A
+Recommended Format
+1. Introduction
+2. Fundamentals
+3. Approach
+4. Results
+5. Conclusions
+6. Outlook
+7. Team member contributions
+Grading Items
+• Overview (25%)
+• Approach (25%)
+• Results (25%)
+• Presentation quality (25%)
+¯n
+Pe( ¯n)
+Pe( ¯n) ¯n
+References
+[1] C. Cui et al., Quantum receiver enhanced by adaptive learning, Light: Science and
+Applications 11, 344 (2022).
+[2] K. Zhou et al., QREAL Student Guide (QREAL_student_guide.ipynb, Final Project Canvas
+folder)
+==> both.py <==
+from lib import *
+
+nbars = np.array([0.1, 0.2, 0.3, 0.5, 0.7, 1.0, 1.5])
+pe_kennedy, pe_opt, pe_two, over_limit = [], [], [], []
+for n in nbars:
+    a = math.sqrt(n)
+    pe_kennedy.append(error_probability(dict(alpha=a, branch=2, ratios=[1], beta=[a]), bpsk(a)))
+    pe_opt.append(error_probability(train_kennedy(a), bpsk(a)))
+    d = train_two_bin(a)
+    pe_two.append(error_probability(d, bpsk(a)))
+    over_limit.append(bool(check_beta_limit(d, bpsk(a))))
+
+nn = np.linspace(0.05, 1.6, 200)
+plt.semilogy(nn, 0.5 * erfc(np.sqrt(2 * nn)), "k--", label="homodyne")
+plt.semilogy(nn, 0.5 * (1 - np.sqrt(1 - np.exp(-4 * nn))), "k-", label="Helstrom")
+plt.semilogy(nbars, pe_kennedy, "o-", label="Kennedy (β = α)")
+plt.semilogy(nbars, pe_opt, "s-", label="Kennedy, trained β")
+plt.semilogy(nbars, pe_two, "^-", label="two bins, trained")
+plt.semilogy(nbars[over_limit], np.array(pe_two)[over_limit], "rx", ms=12, label="breaks the β limit")
+plt.xlabel(r"$\bar n$"); plt.ylabel("$P_e$"); plt.title("BPSK, ideal model"); plt.legend(); plt.show()
+==> bpsk.py <==
+from lib import *
+
+nbars = np.array([0.1, 0.2, 0.3, 0.5, 0.7, 1.0, 1.5])
+pe_kennedy, pe_opt, pe_two, over_limit = [], [], [], []
+for n in nbars:
+    # alpha is power of the beam
+    alpha = math.sqrt(n)
+
+    # branch=2, either we get it or we don't
+    # 
+    pe_kennedy.append(error_probability(dict(alpha=alpha, branch=2, ratios=[1], beta=[alpha]), bpsk(alpha)))
+    pe_opt.append(error_probability(train_kennedy(alpha), bpsk(alpha)))
+    d = train_two_bin(alpha)
+    pe_two.append(error_probability(d, bpsk(alpha)))
+    over_limit.append(bool(check_beta_limit(d, bpsk(alpha))))
+
+nn = np.linspace(0.05, 1.6, 200)
+plt.semilogy(nn, 0.5 * erfc(np.sqrt(2 * nn)), "k--", label="homodyne")
+plt.semilogy(nn, 0.5 * (1 - np.sqrt(1 - np.exp(-4 * nn))), "k-", label="Helstrom")
+plt.semilogy(nbars, pe_kennedy, "o-", label="Kennedy (β = α)")
+plt.semilogy(nbars, pe_opt, "s-", label="Kennedy, trained β")
+plt.semilogy(nbars, pe_two, "^-", label="two bins, trained")
+plt.semilogy(nbars[over_limit], np.array(pe_two)[over_limit], "rx", ms=12, label="breaks the β limit")
+plt.xlabel(r"$\bar n$"); plt.ylabel("$P_e$"); plt.title("BPSK, ideal model"); plt.legend(); plt.show()
+==> count.py <==
+from kennedy import *
+
+adaptive = train_two_bin(alpha=0.7)
+
+COUNTS = "simulated_counts.csv"
+simulate_counts(COUNTS, {"kennedy": kennedy, "kennedy_opt": kennedy_opt, "adaptive_2bin": adaptive}, [0, 2], qpsk)
+print(open(COUNTS).read()[:400])
+
+
+
+data = load_counts(COUNTS)
+model = {"kennedy": kennedy, "kennedy_opt": kennedy_opt, "adaptive_2bin": adaptive}
+for name, by_path in data.items():
+    pe, T, symbols = analyse(by_path)
+    print("%-14s measured P_e = %.4f   model (mean_clicks as it is now) %.4f" % (name, pe, error_probability(model[name], bpsk(model[name]["alpha"]))))
+    print("   P(decide j | sent k), rows k =", symbols, "\n", np.round(T, 4))
+==> kennedy.py <==
+from lib import *
+
+alpha = 0.7
+kennedy = {
+      "alpha": alpha,
+      "branch": 2,
+      "ratios": [1],
+      "beta": [0.7]
+}
+print("P_e from the model: %.4f" % error_probability(kennedy, bpsk(alpha)))
+print("e^(-4 alpha^2) / 2: %.4f" % (math.exp(-4 * alpha**2) / 2))
+
+
+print(check_beta_limit(kennedy, bpsk(alpha)))                                          # [] : fine
+print(check_beta_limit(dict(alpha=0.7, branch=2, ratios=[0.1, 0.9], beta=[0.9, 0.7, -0.7]), bpsk(0.7)))  # root too large
+
+kennedy_opt = train_kennedy(alpha)
+print("best beta = %.3f, P_e = %.4f  (plain Kennedy, beta = alpha: %.4f)"
+      % (kennedy_opt["beta"][0], error_probability(kennedy_opt, bpsk(alpha)), error_probability(kennedy, bpsk(alpha))))
+
+betas = np.linspace(0.3, 1.5, 121)
+plt.plot(betas, [error_probability(dict(alpha=alpha, branch=2, ratios=[1], beta=[b]), bpsk(alpha)) for b in betas])
+plt.axvline(alpha, ls=":", c="gray", label="β = α (plain Kennedy)")
+plt.axvline(kennedy_opt["beta"][0], ls="--", c="C1", label="trained")
+plt.xlabel("β"); plt.ylabel("$P_e$"); plt.title("Kennedy receiver, α = %.1f" % alpha); plt.legend(); plt.show()
+
+write_table(
+      "taco.md",
+      { "Numero Uno": {
+            **kennedy,
+      }}
+)
+==> lib.py <==
+import itertools, math, csv, collections
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy.special import erfc
+
+# Noise of the testbed (used only if you switch the noise line on in mean_clicks)
+V = 0.985      # interference visibility
+DARK = 0.005   # dark counts per shot (spread over the bins in proportion to their length)
+
+
+def mean_clicks(s, b, f):
+    # ================= PHYSICAL MODEL =================
+    # s: the signal's amplitude in this bin (alpha * i^k * sqrt(f)); b: the displacement beta; f: the bin's share.
+    mu = abs(s + b) ** 2                                                                   # ideal displacement + photon counting
+    # mu = V * abs(s + b) ** 2 + (1 - V) * (abs(s) ** 2 + abs(b) ** 2) + DARK * f       # with noise: visibility V, dark counts
+    # ===================================================
+    return mu
+
+
+def bucket_probs(mu, branch):
+    # Poisson click counts sorted into 0, 1, ..., branch-2, "branch-1 or more"
+    p = [math.exp(-mu) * mu**m / math.factorial(m) for m in range(branch - 1)]
+    return p + [max(0.0, 1.0 - sum(p))]
+
+
+def node_index(path, branch):
+    # position in the beta list of the node reached by the outcomes in `path`
+    idx = 0
+    for o in path:
+        idx = idx * branch + o
+    return (branch ** len(path) - 1) // (branch - 1) + idx
+
+
+def depth(d):
+    # mode_num, from the number of nodes
+    m, n = 0, 0
+    while n < len(d["beta"]):
+        n += d["branch"] ** m
+        m += 1
+    return m
+
+
+def node_fraction(d, path):
+    # the share f of the node reached by `path`: ratios per bin (rescaled to sum to 1), or per node (as given)
+    r = np.asarray(d["ratios"], float)
+    if len(r) == depth(d):
+        return r[len(path)] / r.sum()
+    return r[node_index(path, d["branch"])]
+
+
+def path_probability(d, path, state):
+    # probability that `state` gives the outcome path `path`
+    p = 1.0
+    for level, o in enumerate(path):
+        f = node_fraction(d, path[:level])
+        b = d["beta"][node_index(path[:level], d["branch"])]
+        p *= bucket_probs(mean_clicks(state * math.sqrt(f), b, f), d["branch"])[o]
+    return p
+
+
+def all_paths(d):
+    return list(itertools.product(range(d["branch"]), repeat=depth(d)))
+
+
+def error_probability(d, states):
+    # equal priors; every path is decided as the state most likely to give it (the best decision for this model)
+    correct = sum(max(path_probability(d, path, s) for s in states) for path in all_paths(d))
+    return 1.0 - correct / len(states)
+
+
+def bpsk(alpha):
+    return [alpha, -alpha]          # symbols 0 and 2
+
+
+def qpsk(alpha):
+    return [alpha * 1j ** k for k in range(4)]
+
+
+BETA_LIMIT = 10.0
+
+
+def check_beta_limit(d, states):
+    # nodes whose |beta|^2 exceeds BETA_LIMIT x the signal energy in their bin, for any of the states sent
+    bad = []
+    for level in range(depth(d)):
+        for path in itertools.product(range(d["branch"]), repeat=level):
+            i, f = node_index(path, d["branch"]), node_fraction(d, path)
+            ratio = max(abs(d["beta"][i]) ** 2 / (f * abs(s) ** 2) for s in states)
+            if ratio > BETA_LIMIT:
+                bad.append((i, round(float(ratio), 1)))
+    return bad   # [(node position, |beta|^2 / (alpha^2 f)), ...]; empty = fine
+
+
+def gradient_descent(loss, x0, lr=0.02, steps=1500, eps=1e-6):
+    # gradient descent with Adam steps; the gradient of `loss` is taken numerically
+    x = np.array(x0, float)
+    m, v = np.zeros_like(x), np.zeros_like(x)
+    for t in range(1, steps + 1):
+        grad = np.array([(loss(x + eps * e) - loss(x - eps * e)) / (2 * eps) for e in np.eye(len(x))])
+        m = 0.9 * m + 0.1 * grad
+        v = 0.999 * v + 0.001 * grad ** 2
+        x = x - lr * (m / (1 - 0.9 ** t)) / (np.sqrt(v / (1 - 0.999 ** t)) + 1e-12)
+    return x
+
+def train_kennedy(alpha):
+    loss = lambda x: error_probability(dict(alpha=alpha, branch=2, ratios=[1], beta=[x[0]]), bpsk(alpha))
+    x = gradient_descent(loss, [alpha])
+    return dict(alpha=alpha, branch=2, ratios=[1], beta=[float(x[0])])
+
+
+def three_bin(alpha, x, per_node):
+    # x = [z for the length parameters ..., 7 betas]; the last bin takes what is left of each path
+    u = 1 / (1 + np.exp(-np.asarray(x[:-7])))
+    beta = [float(b) for b in x[-7:]]
+    if not per_node:                                   # u = [u1, u2]: one share per bin
+        f1 = u[0]; f2 = (1 - f1) * u[1]
+        return dict(alpha=alpha, branch=2, ratios=[float(f1), float(f2), float(1 - f1 - f2)], beta=beta)
+    f = [u[0], (1 - u[0]) * u[1], (1 - u[0]) * u[2]]  # root, then the two nodes of bin 2
+    f += [1 - f[0] - f[1]] * 2 + [1 - f[0] - f[2]] * 2  # bin 3: after 0-0, 0-1 (via node 1), 1-0, 1-1 (via node 2)
+    return dict(alpha=alpha, branch=2, ratios=[float(v) for v in f], beta=beta)
+
+
+def train_three_bin(alpha, per_node, x0):
+    loss = lambda x: error_probability(three_bin(alpha, x, per_node), bpsk(alpha))
+    return gradient_descent(loss, x0)
+
+def noisy_mean_clicks(s, b, f):
+    # the simulated "testbed": the model with the noise line switched on
+    return V * abs(s + b) ** 2 + (1 - V) * (abs(s) ** 2 + abs(b) ** 2) + DARK * f
+
+SHOTS = 28800
+def simulate_counts(filename, designs, symbols, alpha_states, seed=1):
+    rng = np.random.default_rng(seed)
+    global mean_clicks
+    ideal, mean_clicks = mean_clicks, noisy_mean_clicks
+    try:
+        with open(filename, "w", newline="") as fh:
+            w = csv.writer(fh)
+            w.writerow(["alpha", "branch", "mode_num", "symbol", "outcome", "count", "design"])
+            for name, d in designs.items():
+                paths = all_paths(d)
+                for k in symbols:
+                    p = np.array([path_probability(d, path, alpha_states(d["alpha"])[k]) for path in paths])
+                    for path, n in zip(paths, rng.multinomial(SHOTS, p / p.sum())):
+                        if n:
+                            w.writerow([d["alpha"], d["branch"], depth(d), k, "-".join(map(str, path)), n, name])
+    finally:
+        mean_clicks = ideal
+
+def load_counts(filename):
+    data = collections.defaultdict(lambda: collections.defaultdict(dict))   # data[design][outcome][symbol] = count
+    for r in csv.DictReader(open(filename)):
+        data[r["design"]][r["outcome"]][int(r["symbol"])] = int(r["count"])
+    return data
+
+
+def analyse(counts_by_path):
+    symbols = sorted({k for c in counts_by_path.values() for k in c})
+    decision = {path: max(c, key=c.get) for path, c in counts_by_path.items()}       # most frequent symbol per path
+    sent = {k: sum(c.get(k, 0) for c in counts_by_path.values()) for k in symbols}
+    T = np.zeros((len(symbols), len(symbols)))                                        # T[k, j] = P(decide j | sent k)
+    for path, c in counts_by_path.items():
+        for k, n in c.items():
+            T[symbols.index(k), symbols.index(decision[path])] += n / sent[k]
+    pe = 1 - np.mean(np.diag(T))
+    return pe, T, symbols
+
+def two_bin(alpha, x):
+    f1 = 1 / (1 + np.exp(-x[0]))
+    return dict(alpha=alpha, branch=2, ratios=[float(f1), float(1 - f1)], beta=[float(b) for b in x[1:]])
+
+
+def train_two_bin(alpha):
+    loss = lambda x: error_probability(two_bin(alpha, x), bpsk(alpha))
+    x = gradient_descent(loss, [-1.0, alpha, 0.8 * alpha, -0.8 * alpha])
+    return two_bin(alpha, x)
+
+
+def fmt(z):
+    z = complex(z)
+    if abs(z.imag) < 1e-12:
+        return "%.4g" % z.real
+    if abs(z.real) < 1e-12:
+        return "%.4gj" % z.imag
+    return "%.4g%+.4gj" % (z.real, z.imag)
+
+
+def write_table(filename, designs): 
+    # designs: {name: design dict}
+    lines = ["| name | alpha | branch | mode_num | params |", "|---|---|---|---|---|"]
+    for name, d in designs.items():
+        params = "`ratios=[%s]; β=[%s]`" % (", ".join("%.4g" % r for r in d["ratios"]), ", ".join(fmt(b) for b in d["beta"]))
+        lines.append("| %s | %.4g | %d | %d | %s |" % (name, d["alpha"], d["branch"], depth(d), params))
+    with open(filename, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(lines) + "\n")
+    print("\n".join(lines))
+
+def nulling_design(alpha, n_bins):
+    f = 1 / n_bins
+    beta = [-alpha * 1j ** (sum(path) % 4) * math.sqrt(f) for level in range(n_bins) for path in itertools.product(range(2), repeat=level)]
+    return dict(alpha=alpha, branch=2, ratios=[f] * n_bins, beta=beta)
+
+
+def qpsk_helstrom(alpha):
+    G = np.array([[np.exp(-abs(a) ** 2 / 2 - abs(b) ** 2 / 2 + np.conj(a) * b) for b in qpsk(alpha)] for a in qpsk(alpha)])
+    lam = np.clip(np.linalg.eigvalsh(G), 0, None)
+    return 1 - np.sum(np.sqrt(lam)) ** 2 / 16
+
+
+==> project.py <==
+from lib import error_probability
+
+
+USER = "taco-luvrs"
+IP = "35.3.2.154"
+URL = f"{USER}@{IP}"
+
+"""
+    submit [--total-ticks N] [--only NAME,NAME] [--symbols K,K]   the design table on stdin (best_params.md format)
+    submit --symbols 0,2 ...                      only these QPSK states alpha*i^k (here BPSK: +alpha, -alpha); default all four
+    jobs                                          your jobs
+    status [JOB]                                  one job (default: your newest)
+    fetch [JOB]                                   the job's counts.csv, as a tar stream on stdout
+    help
+
+e.g. from their computer:
+    ssh rushil@lab-pc submit --total-ticks 1000 < best_params.md
+    ssh rushil@lab-pc status
+    ssh rushil@lab-pc fetch > job.tar
+
+Collaborators get the counts and nothing else (owner, 2026-10-16): no log, no
+compiled trees, no per-design JSON (bin lengths, HA9, shot length), and
+`status` says only which designs are done -- never why one was skipped.
+"""
+
+
+==> three_bin.py <==
+from lib import *
+
+alpha = 0.7
+# start: every node nulls its current guess; the guess starts at symbol 2 (beta > 0) and flips after each click
+clicks = [0, 0, 1, 0, 1, 1, 2]                            # clicks on the path to each node, in the order of beta
+x_bin = train_three_bin(alpha, False, [-0.7, 0.0] + [0.85 * alpha * (-1) ** c for c in clicks])
+x_node = train_three_bin(alpha, True, list(x_bin[:2]) + [x_bin[1]] + list(x_bin[2:]))   # per node, from the per-bin result
+
+
+alpha = 0.7
+for per_node, x in ((False, x_bin), (True, x_node)):
+    d = three_bin(alpha, x, per_node)
+    print("per node" if per_node else "per bin ", " ratios =", np.round(d["ratios"], 3), " P_e = %.4f" % error_probability(d, bpsk(alpha)),
+          " beta limit:", check_beta_limit(d, bpsk(alpha)) or "OK")
+three_bin_per_node = d
+==> two_bin.py <==
+from lib import *
+
+
+
+alpha = 0.7
+adaptive = train_two_bin(alpha)
+print("ratios =", np.round(adaptive["ratios"], 3), " beta =", np.round(adaptive["beta"], 3))
+print("P_e = %.4f   beta limit: %s" % (error_probability(adaptive, bpsk(alpha)), check_beta_limit(adaptive, bpsk(alpha)) or "fine"))
+
+==> best_params.md <==
+| name | alpha | branch | mode_num | params |
+|---|---|---|---|---|
+| kennedy_a0.7 | 0.7 | 2 | 1 | `ratios=[1]; β=[0.7]` |
+| kennedy_opt_a0.7 | 0.7 | 2 | 1 | `ratios=[1]; β=[0.845]` |
+| adaptive_2bin_a0.7 | 0.7 | 2 | 2 | `ratios=[0.24, 0.76]; β=[0.7101, 0.6999, -0.6581]` |
+| adaptive_3bin_a0.7 | 0.7 | 2 | 3 | `ratios=[0.1443, 0.2716, 0.5841]; β=[0.6146, 0.5657, -0.3913, 0.606, -0.5774, -0.5739, 0.6541]` |
+| adaptive_3bin_node_a0.7 | 0.7 | 2 | 3 | `ratios=[0.1443, 0.2715, 0.2691, 0.5841, 0.5841, 0.5866, 0.5866]; β=[0.6146, 0.5658, -0.3898, 0.6059, -0.5772, -0.575, 1.296]` |
+
+==> taco.md <==
+| name | alpha | branch | mode_num | params |
+|---|---|---|---|---|
+| Numero Uno | 0.7 | 2 | 1 | `ratios=[1]; β=[0.7]` |
+
+==> simulated_counts.csv <==
+alpha,branch,mode_num,symbol,outcome,count,design
+0.7,2,1,0,0,4062,kennedy
+0.7,2,1,0,1,24738,kennedy
+0.7,2,1,2,0,28274,kennedy
+0.7,2,1,2,1,526,kennedy
+0.7,2,1,0,0,2680,kennedy_opt
+0.7,2,1,0,1,26120,kennedy_opt
+0.7,2,1,2,0,27575,kennedy_opt
+0.7,2,1,2,1,1225,kennedy_opt
+0.7,2,2,0,0-0,1794,adaptive_2bin
+0.7,2,2,0,0-1,7653,adaptive_2bin
+0.7,2,2,0,1-0,19017,adaptive_2bin
+0.7,2,2,0,1-1,336,adaptive_2bin
+0.7,2,2,2,0-0,24354,adaptive_2bin
+0.7,2,2,2,0-1,596,adaptive_2bin
+0.7,2,2,2,1-0,778,adaptive_2bin
+0.7,2,2,2,1-1,3072,adaptive_2bin
+
+==> 20261203T172019_qpsk/counts.csv <==
+alpha,branch,mode_num,symbol,outcome,count,design
+0.7,2,1,0,0,2586,kennedy_a0.7
+0.7,2,1,0,1,26214,kennedy_a0.7
+0.7,2,1,2,0,28499,kennedy_a0.7
+0.7,2,1,2,1,301,kennedy_a0.7
+0.7,2,1,0,0,1581,kennedy_opt_a0.7
+0.7,2,1,0,1,27219,kennedy_opt_a0.7
+0.7,2,1,2,0,27418,kennedy_opt_a0.7
+0.7,2,1,2,1,1382,kennedy_opt_a0.7
+0.7,2,2,0,0-0,815,adaptive_2bin_a0.7
+0.7,2,2,0,0-1,6642,adaptive_2bin_a0.7
+0.7,2,2,0,1-0,20866,adaptive_2bin_a0.7
+0.7,2,2,0,1-1,477,adaptive_2bin_a0.7
+0.7,2,2,2,0-0,23211,adaptive_2bin_a0.7
+0.7,2,2,2,0-1,919,adaptive_2bin_a0.7
+0.7,2,2,2,1-0,522,adaptive_2bin_a0.7
+0.7,2,2,2,1-1,4148,adaptive_2bin_a0.7
+0.7,2,3,0,0-0-0,688,adaptive_3bin_a0.7
+0.7,2,3,0,0-0-1,3112,adaptive_3bin_a0.7
+0.7,2,3,0,0-1-0,7439,adaptive_3bin_a0.7
+0.7,2,3,0,0-1-1,128,adaptive_3bin_a0.7
+0.7,2,3,0,1-0-0,16997,adaptive_3bin_a0.7
+0.7,2,3,0,1-0-1,297,adaptive_3bin_a0.7
+0.7,2,3,0,1-1-0,18,adaptive_3bin_a0.7
+0.7,2,3,0,1-1-1,121,adaptive_3bin_a0.7
+0.7,2,3,2,0-0-0,22417,adaptive_3bin_a0.7
+0.7,2,3,2,0-0-1,571,adaptive_3bin_a0.7
+0.7,2,3,2,0-1-0,315,adaptive_3bin_a0.7
+0.7,2,3,2,0-1-1,1307,adaptive_3bin_a0.7
+0.7,2,3,2,1-0-0,369,adaptive_3bin_a0.7
+0.7,2,3,2,1-0-1,1521,adaptive_3bin_a0.7
+0.7,2,3,2,1-1-0,2206,adaptive_3bin_a0.7
+0.7,2,3,2,1-1-1,94,adaptive_3bin_a0.7
+0.7,2,3,0,0-0-0,683,adaptive_3bin_node_a0.7
+0.7,2,3,0,0-0-1,3107,adaptive_3bin_node_a0.7
+0.7,2,3,0,0-1-0,7335,adaptive_3bin_node_a0.7
+0.7,2,3,0,0-1-1,134,adaptive_3bin_node_a0.7
+0.7,2,3,0,1-0-0,17071,adaptive_3bin_node_a0.7
+0.7,2,3,0,1-0-1,310,adaptive_3bin_node_a0.7
+0.7,2,3,0,1-1-0,4,adaptive_3bin_node_a0.7
+0.7,2,3,0,1-1-1,156,adaptive_3bin_node_a0.7
+0.7,2,3,2,0-0-0,22355,adaptive_3bin_node_a0.7
+0.7,2,3,2,0-0-1,568,adaptive_3bin_node_a0.7
+0.7,2,3,2,0-1-0,329,adaptive_3bin_node_a0.7
+0.7,2,3,2,0-1-1,1355,adaptive_3bin_node_a0.7
+0.7,2,3,2,1-0-0,381,adaptive_3bin_node_a0.7
+0.7,2,3,2,1-0-1,1626,adaptive_3bin_node_a0.7
+0.7,2,3,2,1-1-0,1125,adaptive_3bin_node_a0.7
+0.7,2,3,2,1-1-1,1061,adaptive_3bin_node_a0.7
