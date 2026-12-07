@@ -65,6 +65,9 @@ def train_3bin(alpha):
     # same start as three_bin.py (each node nulls its current guess, flipping after every click),
     # tried with a few different bin lengths; keeps the best, since 3 bins easily get stuck
     clicks = [0, 0, 1, 0, 1, 1, 2]
+    #       0
+    #   0       1
+    # 0   1   1    2
     betas = [0.85 * alpha * (-1) ** c for c in clicks]
     states = bpsk(alpha)
     best = None
